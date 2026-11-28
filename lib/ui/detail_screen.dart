@@ -237,7 +237,7 @@ class _Detail extends StatelessWidget {
               // (es. Poste con reCAPTCHA) funzionano come nel browser.
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
-                final ok = await launchUrl(carrier.trackingUri(s.number),
+                final ok = await launchUrl(carrier.trackingUri(s.number, postcode: s.postcode),
                     mode: LaunchMode.inAppBrowserView);
                 if (!ok) {
                   messenger.showSnackBar(
@@ -257,6 +257,7 @@ class _Detail extends StatelessWidget {
     final name = TextEditingController(text: s.name ?? '');
     final shop = TextEditingController(text: s.shop ?? '');
     var carrierId = s.carrierId;
+    final postcode = TextEditingController(text: s.postcode ?? '');
     String? place = s.place;
     var sent = s.sent;
     final recipient = TextEditingController(text: s.recipient ?? '');
@@ -311,6 +312,15 @@ class _Detail extends StatelessWidget {
                 ],
                 onChanged: (v) => setSheet(() => carrierId = v ?? carrierId),
               ),
+              if (carrierById(carrierId).needsPostcode) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: postcode,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'CAP di destinazione', border: OutlineInputBorder()),
+                ),
+              ],
               const SizedBox(height: 16),
               FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Salva')),
             ],
@@ -323,6 +333,7 @@ class _Detail extends StatelessWidget {
     s.shop = shop.text.trim().isEmpty ? null : shop.text.trim();
     s.sent = sent;
     s.recipient = recipient.text.trim().isEmpty ? null : recipient.text.trim();
+    s.postcode = postcode.text.trim().isEmpty ? null : postcode.text.trim();
     final carrierChanged = carrierId != s.carrierId;
     s.carrierId = carrierId;
     await store.setPlace(s, place);

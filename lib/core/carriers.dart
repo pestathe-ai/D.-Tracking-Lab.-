@@ -26,10 +26,14 @@ class Carrier {
   bool matches(String normalized) =>
       patterns.any((p) => RegExp('^$p\$').hasMatch(normalized));
 
-  Uri trackingUri(String number) {
+  /// Il corriere chiede anche il CAP di destinazione per la ricerca.
+  bool get needsPostcode => urlTemplate?.contains('{cap}') ?? false;
+
+  Uri trackingUri(String number, {String? postcode}) {
     final n = Uri.encodeComponent(normalizeNumber(number));
+    final cap = Uri.encodeComponent((postcode ?? '').trim());
     final template = urlTemplate ?? genericTrackingTemplate;
-    return Uri.parse(template.replaceAll('{n}', n));
+    return Uri.parse(template.replaceAll('{n}', n).replaceAll('{cap}', cap));
   }
 }
 
@@ -108,6 +112,14 @@ const carriers = <Carrier>[
     keywords: ['dhl'],
     urlTemplate:
         'https://www.dhl.com/it-it/home/tracciabilita.html?tracking-id={n}&submit=1',
+  ),
+  Carrier(
+    id: 'mondialrelay',
+    name: 'Mondial Relay',
+    patterns: [r'\d{8}'],
+    keywords: ['mondial relay', 'mondialrelay', 'mondial-relay'],
+    urlTemplate:
+        'https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition={n}&codePostal={cap}',
   ),
   Carrier(
     id: 'dpd',

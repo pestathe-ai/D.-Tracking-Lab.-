@@ -41,6 +41,7 @@ class _AddScreenState extends State<AddScreen> {
   String? _place;
   late bool _sent = widget.sent;
   final _recipient = TextEditingController();
+  final _postcode = TextEditingController();
 
   @override
   void initState() {
@@ -68,6 +69,7 @@ class _AddScreenState extends State<AddScreen> {
     _name.dispose();
     _shop.dispose();
     _recipient.dispose();
+    _postcode.dispose();
     super.dispose();
   }
 
@@ -131,6 +133,7 @@ class _AddScreenState extends State<AddScreen> {
       shop: _shop.text,
       sent: _sent,
       recipient: _recipient.text,
+      postcode: carrierById(_carrierId).needsPostcode ? _postcode.text : null,
     );
     if (_place != null) await widget.store.setPlace(s, _place);
     unawaited(widget.store.refresh(s));
@@ -244,6 +247,19 @@ class _AddScreenState extends State<AddScreen> {
               _carrierTouched = true;
             }),
           ),
+          if (carrierById(_carrierId).needsPostcode) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _postcode,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'CAP di destinazione',
+                helperText: 'Mondial Relay lo chiede insieme al numero',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.markunread_mailbox_outlined),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           if (_sent)
             TextField(

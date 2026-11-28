@@ -89,6 +89,7 @@ class Shipment {
     this.place,
     this.sent = false,
     this.recipient,
+    this.postcode,
   });
 
   final String id;
@@ -122,6 +123,9 @@ class Shipment {
   /// A chi l'hai spedito (solo per i pacchi spediti).
   String? recipient;
 
+  /// CAP di destinazione (serve ad alcuni corrieri, es. Mondial Relay).
+  String? postcode;
+
   TrackEvent? get latest => events.isEmpty ? null : events.first;
 
   String get title {
@@ -150,6 +154,7 @@ class Shipment {
         'place': place,
         'sent': sent,
         'recipient': recipient,
+        'cap': postcode,
       };
 
   factory Shipment.fromJson(Map<String, dynamic> j) => Shipment(
@@ -173,5 +178,6 @@ class Shipment {
         place: j['place'] as String?,
         sent: j['sent'] as bool? ?? false,
         recipient: j['recipient'] as String?,
+        postcode: j['cap'] as String?,
       );
 }

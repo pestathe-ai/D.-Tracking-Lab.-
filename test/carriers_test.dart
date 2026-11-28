@@ -36,4 +36,14 @@ void main() {
     expect(carrierById('postal').trackingUri('LP123456789CN').toString(), contains('17track'));
     expect(carrierById('nonesiste').id, 'other');
   });
+
+  test('Mondial Relay: riconoscimento e link con CAP', () {
+    expect(detectCarriers('12345678').first.id, 'mondialrelay');
+    final c = carrierById('mondialrelay');
+    expect(c.needsPostcode, isTrue);
+    expect(c.trackingUri('12345678', postcode: '20100').toString(),
+        'https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=20100');
+    expect(carrierById('brt').needsPostcode, isFalse);
+    expect(detectCarriers('123456789012', context: 'Spedito con Mondial Relay').first.id, 'mondialrelay');
+  });
 }

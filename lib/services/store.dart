@@ -117,6 +117,7 @@ class ShipmentStore extends ChangeNotifier {
     String? shop,
     bool sent = false,
     String? recipient,
+    String? postcode,
   }) async {
     final s = Shipment(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -126,6 +127,7 @@ class ShipmentStore extends ChangeNotifier {
       shop: sent || (shop?.trim().isEmpty ?? true) ? null : shop!.trim(),
       sent: sent,
       recipient: !sent || (recipient?.trim().isEmpty ?? true) ? null : recipient!.trim(),
+      postcode: (postcode?.trim().isEmpty ?? true) ? null : postcode!.trim(),
       createdAt: DateTime.now(),
     );
     _items.add(s);
@@ -196,6 +198,10 @@ class ShipmentStore extends ChangeNotifier {
       if (!done && s.error == null) {
         s.error = sources.supports(s.carrierId)
             ? null
+            : s.carrierId == 'mondialrelay'
+                ? 'Mondial Relay blocca la lettura automatica del suo sito (protezione Cloudflare). '
+                    'Tocca "Mostra la pagina originale del corriere": si apre già con numero e CAP. '
+                    'Per vedere lo stato qui, aggiungi una chiave 17TRACK nelle impostazioni.'
             : '${carrier.name} non permette la lettura automatica gratuita del suo sito. '
                 'Puoi vedere lo stato con "Mostra la pagina originale del corriere" qui sotto '
                 'oppure aggiungere una chiave 17TRACK nelle impostazioni.';
