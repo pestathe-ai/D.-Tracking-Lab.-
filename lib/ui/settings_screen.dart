@@ -19,6 +19,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _key;
   bool _checking = false;
   String? _keyInfo;
+  final _mailUser = TextEditingController();
+  final _mailPass = TextEditingController();
+  bool _mailBusy = false;
+  String? _mailInfo;
 
   @override
   void initState() {
@@ -29,7 +33,144 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _key.dispose();
+    _mailUser.dispose();
+    _mailPass.dispose();
     super.dispose();
+  }
+
+  Future<void> _connectMail() async {
+    setState(() {
+      _mailBusy = true;
+      _mailInfo = null;
+    });
+    try {
+      await widget.store.mail.connect(_mailUser.text, _mailPass.text);
+      _mailPass.clear();
+      final n = await widget.store.importFromEmail();
+      _mailInfo = widget.store.mail.lastError ??
+          (n == 0
+              ? 'Collegato. Nessuna nuova email di spedizione negli ultimi 30 giorni.'
+              : 'Collegato. Aggiunti $n pacchi dalle email.');
+    } catch (e) {
+      _mailInfo = e.toString();
+    }
+    if (mounted) setState(() => _mailBusy = false);
+  }
+
+  Future<void> _scanMailNow() async {
+    setState(() => _mailBusy = true);
+    final n = await widget.store.importFromEmail();
+    _mailInfo = widget.store.mail.lastError ??
+        (n == 0 ? 'Nessuna nuova email di spedizione.' : 'Aggiunti $n pacchi dalle email.');
+    if (mounted) setState(() => _mailBusy = false);
+  }
+
+  Widget _mailSection(ThemeData theme, TextStyle? muted) {
+    final mail = widget.store.mail;
+    if (mail.connected) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Icon(Icons.mark_email_read_outlined),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Collegato a ${mail.user}', style: theme.textTheme.titleSmall)),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              mail.lastScan == null
+                  ? 'Mai controllato.'
+                  : 'Ultimo controllo: ${formatWhen(mail.lastScan!)}. Si ricontrolla quando apri l\'app '
+                      '(al massimo ogni 15 minuti) e quando tiri giù la lista.',
+              style: muted,
+            ),
+            if (mail.lastError != null) ...[
+              const SizedBox(height: 6),
+              Text(mail.lastError!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+            const SizedBox(height: 10),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              FilledButton.icon(
+                onPressed: _mailBusy ? null : _scanMailNow,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(_mailBusy ? 'Cerco…' : 'Controlla ora'),
+              ),
+              TextButton(
+                onPressed: _mailBusy
+                    ? null
+                    : () async {
+                        await mail.disconnect();
+                        setState(() => _mailInfo = 'Gmail scollegato. La password è stata cancellata dal telefono.');
+                      },
+                child: const Text('Scollega'),
+              ),
+            ]),
+            if (_mailInfo != null) ...[
+              const SizedBox(height: 8),
+              Text(_mailInfo!, style: theme.textTheme.bodyMedium),
+            ],
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'L\'app legge solo le email di spedizione (Vinted, eBay, Subito, Amazon, negozi) '
+            'e aggiunge da sola i pacchi con negozio e corriere. Non modifica né invia nulla.\n\n'
+            'Come fare (una volta sola):\n'
+            '1. Attiva la verifica in due passaggi sul tuo account Google, se non c\'è già.\n'
+            '2. Apri "Password per le app", scrivi un nome (es. D. Tracking lab) e tocca Crea.\n'
+            '3. Copia la password di 16 lettere e incollala qui sotto.',
+            style: muted?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: () => launchUrl(Uri.parse('https://myaccount.google.com/apppasswords'),
+                mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+            label: const Text('Apri "Password per le app" di Google'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _mailUser,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'Indirizzo Gmail',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.alternate_email_rounded),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _mailPass,
+            obscureText: true,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'Password per le app (16 lettere)',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.key_rounded),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _mailBusy ? null : _connectMail,
+            icon: const Icon(Icons.link_rounded),
+            label: Text(_mailBusy ? 'Collego e cerco…' : 'Collega e cerca i pacchi'),
+          ),
+          if (_mailInfo != null) ...[
+            const SizedBox(height: 8),
+            Text(_mailInfo!, style: theme.textTheme.bodyMedium),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _saveAndCheck() async {
@@ -120,6 +261,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+            section('Pacchi dalle email (Gmail)'),
+            _mailSection(theme, muted),
             section('Scorciatoie dalle altre app'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -176,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text(_keyInfo!, style: theme.textTheme.bodyMedium),
               ),
             const SizedBox(height: 32),
-            Center(child: Text('D. Tracking lab · versione 0.6.2', style: muted)),
+            Center(child: Text('D. Tracking lab · versione 0.7', style: muted)),
             const SizedBox(height: 4),
             Center(child: Text('un\'app Dom Studio', style: theme.textTheme.bodySmall)),
           ],

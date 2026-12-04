@@ -45,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkClipboard();
-      store.refreshAll(onlyStale: true);
+      _importMail(onlyIfStale: true).then((_) => store.refreshAll(onlyStale: true));
     }
   }
 
@@ -68,6 +68,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return;
       }
     } catch (_) {}
+  }
+
+  Future<void> _importMail({bool onlyIfStale = false}) async {
+    final n = await store.importFromEmail(onlyIfStale: onlyIfStale);
+    if (n > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(n == 1 ? 'Aggiunto 1 pacco dalle email' : 'Aggiunti $n pacchi dalle email'),
+      ));
+    }
   }
 
   void _dismissClip() {
@@ -142,7 +151,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           body: !store.loaded
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
-                  onRefresh: () => store.refreshAll(),
+                  onRefresh: () async {
+                    await _importMail();
+                    await store.refreshAll();
+                  },
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(top: 4, bottom: 100),

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/carriers.dart';
 import '../core/models.dart';
 import 'carrier_sources.dart';
+import 'email_importer.dart';
 import 'track17.dart';
 
 /// Tutti i pacchi, salvati sul telefono, e il loro aggiornamento.
@@ -13,6 +14,8 @@ class ShipmentStore extends ChangeNotifier {
   ShipmentStore({CarrierSources? sources}) : sources = sources ?? CarrierSources();
 
   final CarrierSources sources;
+  final EmailImporter mail = EmailImporter();
+  bool mailScanning = false;
   final List<Shipment> _items = [];
   final Set<String> _refreshing = {};
   String apiKey = '';
@@ -81,6 +84,7 @@ class ShipmentStore extends ChangeNotifier {
         // Dati illeggibili: si riparte da zero piuttosto che bloccare l'app.
       }
     }
+    await mail.load();
     loaded = true;
     notifyListeners();
   }
@@ -159,6 +163,36 @@ class ShipmentStore extends ChangeNotifier {
   }
 
   /// Aggiorna tutti i pacchi non archiviati e non consegnati da più di un giorno.
+  /// Cerca nuove email di spedizione e aggiunge i pacchi trovati.
+  /// [onlyIfStale]: non ricontrolla se l'ha fatto da meno di 15 minuti.
+  /// Restituisce quanti pacchi ha aggiunto.
+  Future<int> importFromEmail({bool onlyIfStale = false}) async {
+    if (!mail.connected || mailScanning) return 0;
+    if (onlyIfStale && mail.lastScan != null &&
+        DateTime.now().difference(mail.lastScan!).inMinutes < 15) {
+      return 0;
+    }
+    mailScanning = true;
+    notifyListeners();
+    var added = 0;
+    try {
+      final found = await mail.scan(days: mail.lastScan == null ? 30 : 10);
+      for (final c in found) {
+        if (byNumber(c.number) != null) continue;
+        final s = await add(number: c.number, carrierId: c.carrierId, shop: c.shop, sent: c.sent);
+        added++;
+        await refresh(s);
+      }
+      await mail.recordResult(added);
+    } on EmailImportException catch (e) {
+      mail.lastError = e.message;
+    } finally {
+      mailScanning = false;
+      notifyListeners();
+    }
+    return added;
+  }
+
   Future<void> refreshAll({bool onlyStale = false}) async {
     final now = DateTime.now();
     for (final s in active) {
