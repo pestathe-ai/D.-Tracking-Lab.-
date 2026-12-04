@@ -79,6 +79,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _cleanUp() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Riordinare la lista?'),
+        content: const Text(
+            'I pacchi consegnati e quelli fermi da tempo vanno in archivio (li ritrovi lì). '
+            'Quelli che il corriere non trova vengono eliminati.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annulla')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Riordina')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final (a, r) = await store.cleanUpNow();
+    messenger.showSnackBar(SnackBar(
+      content: Text(a + r == 0 ? 'La lista è già in ordine' : 'Archiviati $a, eliminati $r'),
+    ));
+  }
+
   void _dismissClip() {
     if (_clipNumber != null) store.markClipboardOffered(_clipNumber!);
     setState(() => _clipNumber = null);
@@ -125,6 +147,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'Riordina la lista',
+                icon: const Icon(Icons.cleaning_services_outlined),
+                onPressed: _cleanUp,
+              ),
               IconButton(
                 tooltip: 'Archivio',
                 icon: const Icon(Icons.inventory_2_outlined),

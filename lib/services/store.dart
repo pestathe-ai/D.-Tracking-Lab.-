@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/carriers.dart';
+import '../core/cleanup.dart';
 import '../core/models.dart';
 import 'carrier_sources.dart';
 import 'email_importer.dart';
@@ -176,12 +177,19 @@ class ShipmentStore extends ChangeNotifier {
     notifyListeners();
     var added = 0;
     try {
-      final found = await mail.scan(days: mail.lastScan == null ? 30 : 10);
+      final found = await mail.scan(days: mail.lastScan == null ? 14 : 10);
       for (final c in found) {
         if (byNumber(c.number) != null) continue;
         final s = await add(number: c.number, carrierId: c.carrierId, shop: c.shop, sent: c.sent);
-        added++;
         await refresh(s);
+        switch (cleanupFor(s, emailDate: c.date)) {
+          case CleanupAction.discard:
+            await remove(s);
+          case CleanupAction.archive:
+            await setArchived(s, true);
+          case CleanupAction.keep:
+            added++;
+        }
       }
       await mail.recordResult(added);
     } on EmailImportException catch (e) {
@@ -204,6 +212,42 @@ class ShipmentStore extends ChangeNotifier {
       }
       await refresh(s);
     }
+    await autoArchive();
+  }
+
+  /// Archivia da soli i consegnati da più di 2 giorni e i pacchi fermi da tempo.
+  Future<int> autoArchive() async {
+    var n = 0;
+    for (final s in active) {
+      if (cleanupFor(s) == CleanupAction.archive) {
+        s.archived = true;
+        n++;
+      }
+    }
+    if (n > 0) {
+      await _save();
+      notifyListeners();
+    }
+    return n;
+  }
+
+  /// Pulizia manuale: archivia i consegnati e quelli senza notizie,
+  /// elimina quelli che il corriere non trova.
+  Future<(int, int)> cleanUpNow() async {
+    var archivedN = 0, removedN = 0;
+    for (final s in active.toList()) {
+      if (s.status == ShipStatus.delivered || s.status == ShipStatus.expired ||
+          cleanupFor(s) == CleanupAction.archive) {
+        s.archived = true;
+        archivedN++;
+      } else if (s.status == ShipStatus.notFound) {
+        _items.remove(s);
+        removedN++;
+      }
+    }
+    await _save();
+    notifyListeners();
+    return (archivedN, removedN);
   }
 
   Future<void> refresh(Shipment s) async {

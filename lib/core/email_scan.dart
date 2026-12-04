@@ -14,6 +14,7 @@ class EmailCandidate {
     required this.carrierId,
     this.shop,
     this.sent = false,
+    this.date,
   });
 
   final String number;
@@ -22,6 +23,12 @@ class EmailCandidate {
 
   /// Email da venditore ("hai venduto", "spedisci l'articolo"): pacco spedito da te.
   final bool sent;
+
+  /// Data dell'email (per capire se il pacco è vecchio).
+  final DateTime? date;
+
+  EmailCandidate withDate(DateTime? d) =>
+      EmailCandidate(number: number, carrierId: carrierId, shop: shop, sent: sent, date: d);
 }
 
 /// Ricerca Gmail (X-GM-RAW) per trovare le email di spedizione recenti.

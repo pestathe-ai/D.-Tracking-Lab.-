@@ -136,12 +136,13 @@ class EmailImporter {
             await client.uidFetchMessages(MessageSequence.fromIds(batch, isUid: true), 'BODY.PEEK[]');
         for (final m in fetched.messages) {
           try {
+            final date = m.decodeDate();
             out.addAll(scanEmail(
               from: [m.fromEmail ?? '', ...?m.from?.map((a) => a.personalName ?? '')].join(' '),
               subject: m.decodeSubject() ?? '',
               plain: m.decodeTextPlainPart(),
               html: m.decodeTextHtmlPart(),
-            ));
+            ).map((c) => c.withDate(date)));
           } catch (_) {
             // Un'email illeggibile non deve fermare le altre.
           }
